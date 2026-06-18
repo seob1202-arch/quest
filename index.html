@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PlaySpot · 챗봇 ↔ 지도 전환</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/gh/webfontworld/gmarket/GmarketSans.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.7.0/dist/tabler-icons.min.css">
+<style>
+  :root{
+    --bg:#0B0D12; --card:#151921; --card2:#1B212B; --line:rgba(255,255,255,0.09); --line2:rgba(255,255,255,0.18);
+    --txt:#F2F4F8; --txt2:#AEB6C2; --txt3:#727C8A;
+    --pink:#FF4D8D; --pink-d:#3A1322; --pink-g:#FF80B0;
+    --mint:#3DE0C0; --mint-d:#0C3A33; --mint-g:#7CF0DC;
+    --gold:#FFC861; --gold-d:#3A2D10;
+    --blue:#5AA9FF; --blue-d:#102338; --danger:#FF6B6B;
+    --map:#10141B; --maproad:#222A35; --mapland:#161B22;
+    --head:'GmarketSans','Noto Sans KR',sans-serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{background:#000; color:var(--txt); font-family:'Noto Sans KR',system-ui,sans-serif; line-height:1.5; min-height:100vh; display:flex; justify-content:center;}
+  .app{width:100%; max-width:430px; height:100vh; max-height:860px; background:var(--bg); display:flex; flex-direction:column; position:relative; overflow:hidden;}
+
+  /* header */
+  .hd{position:relative; z-index:8; background:rgba(11,13,18,0.94); backdrop-filter:blur(10px); border-bottom:0.5px solid var(--line);}
+  .hd .row{padding:10px 15px 8px; display:flex; align-items:center; gap:9px;}
+  .av{width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg,var(--pink),#C0286A); display:flex; align-items:center; justify-content:center; color:#fff; font-size:17px; flex-shrink:0; position:relative;}
+  .av .pulse{position:absolute; inset:-3px; border-radius:50%; border:2px solid var(--pink); opacity:0;}
+  .av.live .pulse{animation:pulse 1.6s ease-out infinite;}
+  @keyframes pulse{0%{opacity:0.6; transform:scale(1);}100%{opacity:0; transform:scale(1.5);}}
+  .hd .who b{font-size:13.5px; font-weight:700; display:block; line-height:1.25;}
+  .hd .who span{font-size:11px; color:var(--txt3);}
+  .hd .pts{margin-left:auto; font-size:12px; font-weight:700; color:var(--gold);}
+  .pbar{display:flex; gap:4px; padding:0 15px 9px;}
+  .pseg{flex:1; height:6px; border-radius:4px; background:var(--card2); overflow:hidden; position:relative;}
+  .pseg .fill{position:absolute; inset:0; width:0%; background:linear-gradient(90deg,var(--pink),var(--pink-g)); transition:width .5s ease; border-radius:4px;}
+  .pseg.done .fill{width:100%;} .pseg.cur .fill{width:50%;}
+  .plabel{display:flex; justify-content:space-between; padding:0 15px 8px; font-size:10.5px; color:var(--txt3);}
+  .plabel b{color:var(--pink-g); font-weight:700;}
+
+  .stage{flex:1; position:relative; overflow:hidden;}
+
+  /* ===== CHAT MODE ===== */
+  .chat{position:absolute; inset:0; display:flex; flex-direction:column; background:var(--bg); transition:transform .45s cubic-bezier(.4,0,.2,1), opacity .35s; z-index:5;}
+  .chat.hidden{transform:translateY(8%); opacity:0; pointer-events:none;}
+  .scroll{flex:1; padding:15px; overflow-y:auto;}
+  .scroll::-webkit-scrollbar{width:0;}
+  .thread{display:flex; flex-direction:column; gap:10px;}
+  .bot{max-width:82%; align-self:flex-start; opacity:0; transform:translateY(6px); animation:fade .3s ease forwards;}
+  .bot .b{background:var(--card2); border-radius:16px; border-bottom-left-radius:4px; padding:11px 15px; font-size:15px; line-height:1.45; font-weight:500;}
+  .me{max-width:82%; align-self:flex-end; opacity:0; transform:translateY(6px); animation:fade .25s ease forwards;}
+  .me .b{background:linear-gradient(135deg,var(--pink),#D63A78); color:#fff; border-radius:16px; border-bottom-right-radius:4px; padding:10px 14px; font-size:14px; font-weight:700;}
+  @keyframes fade{to{opacity:1; transform:translateY(0);}}
+  .typing{align-self:flex-start; background:var(--card2); border-radius:16px; border-bottom-left-radius:4px; padding:13px 16px; display:inline-flex; gap:5px;}
+  .typing i{width:7px; height:7px; border-radius:50%; background:var(--txt3); animation:blink 1.2s infinite;}
+  .typing i:nth-child(2){animation-delay:.2s;} .typing i:nth-child(3){animation-delay:.4s;}
+  @keyframes blink{0%,60%,100%{opacity:0.3;}30%{opacity:1;}}
+  .sys{align-self:center; font-size:11px; color:var(--txt3); background:var(--card); border:0.5px solid var(--line); border-radius:20px; padding:5px 13px; display:inline-flex; align-items:center; gap:5px;}
+  .sys i{font-size:13px;} .sys.pin i{color:var(--pink);} .sys.go i{color:var(--mint);}
+  .hero{align-self:stretch; border-radius:18px; overflow:hidden; position:relative; height:160px; border:0.5px solid var(--line2);}
+  .hero .ph{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:52px;}
+  .hero .grad{position:absolute; inset:0; background:linear-gradient(180deg,rgba(11,13,18,0.1) 30%,rgba(11,13,18,0.95));}
+  .hero .cap{position:absolute; left:14px; right:14px; bottom:12px;}
+  .hero .cap .tag{display:inline-block; font-size:10.5px; font-weight:700; padding:3px 10px; border-radius:20px; margin-bottom:6px;}
+  .hero .cap b{display:block; font-size:17px; font-weight:700; line-height:1.25; margin-bottom:4px; font-family:var(--head);}
+  .hero .cap .proof{font-size:11.5px; color:var(--txt2); display:flex; align-items:center; gap:5px;}
+  .hero .cap .proof i{font-size:13px; color:var(--gold);}
+  .tag-drama{background:var(--pink); color:#fff;} .tag-food{background:var(--gold); color:#2a1d00;} .tag-local{background:var(--mint); color:#04211c;}
+  .goalpill{align-self:center; background:var(--card); border:0.5px solid var(--line2); border-radius:20px; padding:7px 15px; font-size:12.5px; color:var(--txt2); display:inline-flex; align-items:center; gap:7px;}
+  .goalpill i{color:var(--gold); font-size:14px;} .goalpill b{color:var(--txt); font-weight:700;}
+  .rwpic{align-self:stretch; display:flex; gap:11px; background:linear-gradient(135deg,var(--card),var(--card2)); border:0.5px solid var(--line2); border-radius:14px; padding:12px 14px; align-items:center;}
+  .rwpic .em{width:44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:24px; flex-shrink:0;}
+  .rwpic .tx b{display:block; font-size:13.5px; font-weight:700;} .rwpic .tx span{font-size:11.5px; color:var(--txt3);}
+  .reward{align-self:stretch; border-radius:18px; overflow:hidden; border:1px solid var(--mint);}
+  .reward .top{height:92px; display:flex; align-items:center; justify-content:center; font-size:44px; background:linear-gradient(135deg,var(--mint-d),#072420);}
+  .reward .bd{background:var(--card); padding:13px 16px; text-align:center;}
+  .reward .bd h4{margin:0 0 4px; font-size:15px; font-weight:700; color:var(--mint-g); font-family:var(--head);}
+  .reward .bd p{margin:0; font-size:12.5px; color:var(--txt2);}
+  .reward .got{display:inline-block; margin-top:8px; font-size:11.5px; font-weight:700; color:var(--mint); background:var(--mint-d); border-radius:20px; padding:5px 13px;}
+
+  .action{padding:12px 15px 15px; border-top:0.5px solid var(--line); display:flex; flex-direction:column; gap:9px; background:#0A0C10;}
+  .qbtn{width:100%; border:none; border-radius:14px; font-family:'Noto Sans KR',sans-serif; font-size:15px; font-weight:700; padding:15px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; transition:transform .1s;}
+  .qbtn:active{transform:scale(0.98);}
+  .qbtn.primary{background:linear-gradient(135deg,var(--pink),#D63A78); color:#fff;}
+  .qbtn.mint{background:linear-gradient(135deg,var(--mint),#22B89B); color:#04211c;}
+  .qbtn.gold{background:linear-gradient(135deg,var(--gold),#E0A93C); color:#2a1d00;}
+  .qbtn.ghost{background:var(--card2); color:var(--txt); border:0.5px solid var(--line2); font-weight:600; font-size:13.5px; padding:12px;}
+  .qbtn.skip{background:transparent; color:var(--txt3); font-weight:500; font-size:12.5px; padding:9px;}
+  .qhint{font-size:11.5px; color:var(--txt3); text-align:center; margin:0;}
+  .callout{background:var(--blue-d); border:0.5px solid rgba(90,169,255,0.3); border-radius:14px; padding:13px 15px;}
+  .callout .ko{margin:0; font-size:17px; font-weight:700; color:#BFE0FF;}
+  .callout .en{margin:5px 0 0; font-size:12.5px; color:#8FBEF0;}
+  .digits{display:flex; gap:8px; justify-content:center;}
+  .digit{width:50px; height:58px; text-align:center; font-size:25px; font-weight:900; font-family:var(--head); background:var(--card2); color:var(--txt); border:1px solid var(--line2); border-radius:13px;}
+  .digit:focus{outline:none; border-color:var(--pink);}
+  .opts2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .ph-pick{aspect-ratio:1.3; border:1px solid var(--line2); border-radius:14px; background:var(--card2); font-size:38px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:border-color .15s, transform .1s;}
+  .ph-pick:active{transform:scale(0.97);} .ph-pick.ok{border-color:var(--mint); background:var(--mint-d);} .ph-pick.no{opacity:0.35;} .ph-pick:disabled{cursor:default;}
+
+  /* ===== MAP MODE ===== */
+  .map{position:absolute; inset:0; z-index:3; background:var(--map); opacity:0; pointer-events:none; transition:opacity .4s;}
+  .map.show{opacity:1; pointer-events:auto;}
+  .map svg{position:absolute; inset:0; width:100%; height:100%;}
+  .map .youlbl{position:absolute; font-size:10px; color:var(--pink-g); font-weight:700; transform:transl(-50%,0);}
+  .map .dest-card{position:absolute; top:14px; left:14px; right:14px; background:rgba(21,25,33,0.92); backdrop-filter:blur(8px); border:0.5px solid var(--line2); border-radius:14px; padding:12px 14px;}
+  .map .dest-card .t{display:flex; align-items:center; gap:8px; font-size:12px; color:var(--txt3); margin-bottom:5px;}
+  .map .dest-card .t i{color:var(--mint); font-size:15px;}
+  .map .dest-card b{font-size:16px; font-weight:700; font-family:var(--head);}
+  .map .dest-card .mt{display:flex; gap:16px; margin-top:8px;}
+  .map .dest-card .mt div span{font-size:10px; color:var(--txt3); display:block;} .map .dest-card .mt div b{font-size:14px;}
+  .map .arrived{position:absolute; left:14px; right:14px; bottom:90px; background:linear-gradient(135deg,var(--mint),#22B89B); color:#04211c; border:none; border-radius:14px; padding:14px; font-family:'Noto Sans KR'; font-size:15px; font-weight:700; cursor:pointer; display:none; align-items:center; justify-content:center; gap:8px; animation:rise .4s ease;}
+  @keyframes rise{from{transform:translateY(10px); opacity:0;}to{transform:translateY(0); opacity:1;}}
+
+  /* ===== MINI BAR (collapsed chatbot during travel) ===== */
+  .minibar{position:absolute; left:12px; right:12px; bottom:14px; z-index:6; background:rgba(21,25,33,0.96); backdrop-filter:blur(10px); border:0.5px solid var(--line2); border-radius:16px; padding:9px 12px; display:none; align-items:center; gap:10px; box-shadow:0 6px 24px rgba(0,0,0,0.4); cursor:pointer; animation:rise .35s ease;}
+  .minibar .mav{width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg,var(--pink),#C0286A); display:flex; align-items:center; justify-content:center; color:#fff; font-size:17px; flex-shrink:0; position:relative;}
+  .minibar .mav .pulse{position:absolute; inset:-3px; border-radius:50%; border:2px solid var(--pink); opacity:0; animation:pulse 1.8s ease-out infinite;}
+  .minibar .mtx{flex:1; min-width:0;}
+  .minibar .mtx b{font-size:13px; font-weight:700; display:flex; align-items:center; gap:6px;}
+  .minibar .mtx b .nav{color:var(--mint-g); font-weight:700;}
+  .minibar .mtx span{font-size:11px; color:var(--txt3); display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .minibar .chev{color:var(--txt3); font-size:18px; flex-shrink:0;}
+  .minibar .lost{font-size:11px; color:var(--pink-g); flex-shrink:0; border:0.5px solid var(--pink); border-radius:20px; padding:4px 9px; font-weight:600;}
+
+  /* intro */
+  .intro{position:absolute; inset:0; z-index:9; background:var(--bg); overflow-y:auto;}
+  .intro .cover{height:200px; position:relative; display:flex; align-items:center; justify-content:center; font-size:74px; background:linear-gradient(135deg,#2A1322,#0B0D12);}
+  .intro .cover .grad{position:absolute; inset:0; background:linear-gradient(180deg,rgba(11,13,18,0),rgba(11,13,18,0.92));}
+  .intro .cover .badge{position:absolute; top:14px; left:14px; font-size:11px; font-weight:700; color:#fff; background:rgba(255,77,141,0.9); padding:5px 12px; border-radius:20px;}
+  .intro .body{padding:18px;}
+  .intro .world{margin:0 0 5px; font-size:10.5px; letter-spacing:0.28em; color:var(--pink); text-transform:uppercase; text-align:center;}
+  .intro h2{margin:0 0 6px; font-family:var(--head); font-size:23px; text-align:center;}
+  .intro .sub{margin:0 0 14px; font-size:12.5px; color:var(--txt2); text-align:center;}
+  .intro .hintbox{background:var(--card); border:0.5px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:15px; font-size:12px; color:var(--txt2); line-height:1.7;}
+  .intro .hintbox b{color:var(--pink-g);}
+  .footbar{position:relative; z-index:8; border-top:0.5px solid var(--line); background:#0A0C10; padding:8px 15px; text-align:center;}
+  .footbar p{margin:0; font-size:10.5px; color:var(--txt3);}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hd">
+    <div class="row">
+      <div class="av" id="av"><span class="pulse"></span><i class="ti ti-mood-smile"></i></div>
+      <div class="who"><b id="botname">소라 (가이드)</b><span id="botstate">대기 중</span></div>
+      <span class="pts" id="pts"></span>
+    </div>
+    <div class="pbar" id="pbar" style="display:none;">
+      <div class="pseg"><span class="fill"></span></div><div class="pseg"><span class="fill"></span></div><div class="pseg"><span class="fill"></span></div>
+    </div>
+    <div class="plabel" id="plabel" style="display:none;"><span id="pl-left"></span><span id="pl-right"></span></div>
+  </div>
+
+  <div class="stage">
+    <!-- intro -->
+    <div class="intro" id="intro">
+      <div class="cover"><span>🎬</span><div class="grad"></div><span class="badge">⭐ 4.9 · 2,400+ 완주</span></div>
+      <div class="body">
+        <p class="world">PlaySpot · Bukchon Mini</p>
+        <h2>북촌 30분 미니 코스</h2>
+        <p class="sub">3곳 · 챗봇이 처음부터 끝까지 안내</p>
+        <div class="hintbox">📍 <b>스폿 안</b>에선 챗봇이 전체화면으로 미션을 안내해요.<br>🚶 <b>이동 중</b>엔 챗봇이 아래 미니바로 접히고 지도가 펼쳐져요.<br>✨ 다음 스폿에 <b>도착하면</b> 챗봇이 다시 팝업돼요.</div>
+        <button class="qbtn primary" id="startbtn"><i class="ti ti-player-play-filled"></i> 코스 시작하기</button>
+      </div>
+    </div>
+
+    <!-- map mode -->
+    <div class="map" id="map">
+      <svg viewBox="0 0 400 700" preserveAspectRatio="xMidYMid slice">
+        <rect width="400" height="700" fill="#10141B"/>
+        <rect x="30" y="60" width="150" height="120" rx="6" fill="#161B22"/>
+        <rect x="220" y="90" width="140" height="160" rx="6" fill="#161B22"/>
+        <rect x="50" y="320" width="120" height="150" rx="6" fill="#161B22"/>
+        <rect x="240" y="380" width="130" height="180" rx="6" fill="#161B22"/>
+        <rect x="0" y="200" width="400" height="34" fill="#222A35"/>
+        <rect x="183" y="0" width="32" height="700" fill="#222A35"/>
+        <rect x="0" y="490" width="400" height="28" fill="#222A35"/>
+        <path id="route" d="M120,560 L199,560 L199,217 L300,217" stroke="#FF4D8D" stroke-width="4" stroke-dasharray="9 7" fill="none" opacity="0.9"/>
+        <circle id="dest" cx="300" cy="217" r="9" fill="#3DE0C0"/>
+        <circle id="you" cx="120" cy="560" r="8" fill="#FF4D8D" stroke="#fff" stroke-width="2"/>
+      </svg>
+      <div class="dest-card" id="destcard">
+        <div class="t"><i class="ti ti-navigation"></i> <span id="destname">다음 목적지</span></div>
+        <div class="mt"><div><span>거리</span><b id="destdist">—</b></div><div><span>도보</span><b id="destmin">—</b></div><div><span>방향</span><b id="destdir">—</b></div></div>
+      </div>
+      <button class="arrived" id="arrivedbtn"><i class="ti ti-flag-filled"></i> 도착했어요!</button>
+    </div>
+
+    <!-- mini bar (collapsed bot) -->
+    <div class="minibar" id="minibar">
+      <div class="mav"><span class="pulse"></span><i class="ti ti-mood-smile"></i></div>
+      <div class="mtx"><b>소라 <span class="nav" id="mb-nav"></span></b><span id="mb-sub">계속 안내 중… 탭하면 펼쳐져요</span></div>
+      <span class="lost" id="mb-lost">길 안내</span>
+      <i class="ti ti-chevron-up chev"></i>
+    </div>
+
+    <!-- chat mode -->
+    <div class="chat" id="chat">
+      <div class="scroll" id="scroll"><div class="thread" id="thread"></div></div>
+      <div class="action" id="action"></div>
+    </div>
+  </div>
+
+  <div class="footbar"><p id="footnote">스폿=챗봇 풀스크린 · 이동=지도+미니바 · 도착=자동 팝업</p></div>
+</div>
+
+<script>
+(function(){
+  var av=document.getElementById('av'), botname=document.getElementById('botname'), botstate=document.getElementById('botstate');
+  var pbar=document.getElementById('pbar'), plabel=document.getElementById('plabel'), plLeft=document.getElementById('pl-left'), plRight=document.getElementById('pl-right');
+  var intro=document.getElementById('intro'), chat=document.getElementById('chat'), map=document.getElementById('map'), minibar=document.getElementById('minibar');
+  var scroll=document.getElementById('scroll'), thread=document.getElementById('thread'), action=document.getElementById('action');
+  var pts=document.getElementById('pts');
+  var youDot=document.getElementById('you'), routeP=document.getElementById('route');
+  var destName=document.getElementById('destname'), destDist=document.getElementById('destdist'), destMin=document.getElementById('destmin'), destDir=document.getElementById('destdir');
+  var arrivedbtn=document.getElementById('arrivedbtn'), mbNav=document.getElementById('mb-nav'), mbSub=document.getElementById('mb-sub');
+  var points=0, TOTAL=3;
+
+  function setPts(n){ points=n<0?0:n; pts.innerHTML='⭐ '+points+' P'; }
+  function speak(t){ try{ if('speechSynthesis' in window){ window.speechSynthesis.cancel(); var u=new SpeechSynthesisUtterance(t); u.lang='ko-KR'; u.rate=0.95; window.speechSynthesis.speak(u);} }catch(e){} }
+  if('speechSynthesis' in window){ try{ window.speechSynthesis.getVoices(); }catch(e){} }
+  function down(){ scroll.scrollTop=scroll.scrollHeight; }
+
+  function setProgress(stopIdx, phase){
+    pbar.style.display='flex'; plabel.style.display='flex';
+    var segs=pbar.querySelectorAll('.pseg');
+    segs.forEach(function(s,i){ s.classList.remove('cur','done'); if(i<stopIdx)s.classList.add('done'); else if(i===stopIdx)s.classList.add(phase==='done'?'done':'cur'); });
+    plLeft.textContent='STOP '+Math.min(stopIdx+1,TOTAL)+' / '+TOTAL;
+    plRight.innerHTML='<b>'+Math.round(((stopIdx+(phase==='done'?1:0.5))/TOTAL)*100)+'%</b> 완료';
+  }
+
+  // ---- view switching ----
+  function showChat(){ chat.classList.remove('hidden'); map.classList.remove('show'); minibar.style.display='none'; }
+  function showMap(){ chat.classList.add('hidden'); map.classList.add('show'); minibar.style.display='flex'; }
+
+  function sys(html, cls){ var d=document.createElement('div'); d.className='sys '+(cls||''); d.innerHTML=html; thread.appendChild(d); down(); }
+  function me(html){ var d=document.createElement('div'); d.className='me'; d.innerHTML='<div class="b">'+html+'</div>'; thread.appendChild(d); down(); }
+  function goalPill(t){ var d=document.createElement('div'); d.className='goalpill'; d.innerHTML='<i class="ti ti-target"></i> 미션 · <b>'+t+'</b>'; thread.appendChild(d); down(); }
+  function botSeq(msgs, cb){
+    var i=0;
+    (function step(){
+      if(i>=msgs.length){ if(cb)cb(); return; }
+      var t=document.createElement('div'); t.className='typing'; t.innerHTML='<i></i><i></i><i></i>'; thread.appendChild(t); down();
+      setTimeout(function(){ thread.removeChild(t);
+        var d=document.createElement('div'); d.className='bot'; d.innerHTML='<div class="b">'+msgs[i]+'</div>'; thread.appendChild(d); down();
+        i++; setTimeout(step,190);
+      }, Math.min(760,280+msgs[i].length*22));
+    })();
+  }
+  function clearAction(){ action.innerHTML=''; }
+  function btn(html, cls, fn){ var b=document.createElement('button'); b.className='qbtn '+(cls||''); b.innerHTML=html; b.addEventListener('click', fn); action.appendChild(b); return b; }
+  function hint(t){ var p=document.createElement('p'); p.className='qhint'; p.textContent=t; action.appendChild(p); return p; }
+  function hero(emoji,tagcls,tagtxt,title,proof){ var d=document.createElement('div'); d.className='hero'; d.innerHTML='<div class="ph">'+emoji+'</div><div class="grad"></div><div class="cap"><span class="tag '+tagcls+'">'+tagtxt+'</span><b>'+title+'</b><span class="proof"><i class="ti ti-flame"></i> '+proof+'</span></div>'; thread.appendChild(d); down(); }
+  function rewardPreview(emoji,bg,title,sub){ var d=document.createElement('div'); d.className='rwpic'; d.innerHTML='<div class="em" style="background:'+bg+'">'+emoji+'</div><div class="tx"><b>'+title+'</b><span>'+sub+'</span></div>'; thread.appendChild(d); down(); }
+  function reward(emoji,title,desc,got,cb){ var d=document.createElement('div'); d.className='reward'; d.innerHTML='<div class="top">'+emoji+'</div><div class="bd"><h4>'+title+'</h4><p>'+desc+'</p><span class="got">'+got+'</span></div>'; thread.appendChild(d); down(); clearAction(); btn('<i class="ti ti-arrow-right"></i> 계속', 'ghost', function(){ if(cb)cb(); }); }
+
+  document.getElementById('startbtn').addEventListener('click', function(){ intro.style.display='none'; setPts(0); stop1(); });
+
+  // tap mini bar -> expand chat (without arriving). Used as "길 잃었어?" help
+  minibar.addEventListener('click', function(){
+    showChat(); thread.innerHTML=''; clearAction(); botstate.textContent='● 안내 중';
+    sys('<i class="ti ti-help"></i> 이동 중 도움', 'go');
+    botSeq(['길 헤매고 있어? 😅','지도대로 '+mbNav.textContent.replace(/<[^>]+>/g,'')+' 가면 돼. 못 찾겠으면 주변 사진 찍어 보내줘!'], function(){
+      clearAction(); btn('<i class="ti ti-map"></i> 지도로 돌아가기', 'ghost', function(){ showMap(); });
+    });
+  });
+
+  // ===== STOP 1 — PHOTO =====
+  function stop1(){
+    showChat(); thread.innerHTML=''; clearAction(); av.classList.add('live');
+    setProgress(0,'mid'); botstate.textContent='도착 감지 중…';
+    sys('<i class="ti ti-map-pin"></i> 북촌 계단길 도착', 'pin');
+    setTimeout(function(){
+      botstate.textContent='● 안내 중';
+      hero('🎬','tag-drama','그 장면 · K-DRAMA','네가 본 그 드라마, 바로 여기','2,400명이 같은 컷을 찍었어');
+      botSeq(['왔구나! 😏','주인공처럼 한 컷 가자.'], function(){
+        goalPill('드라마 구도로 인생샷'); rewardPreview('📸','var(--pink-d)','보상 · 인생샷 + 공유 배지','자랑할 사진이 남아요');
+        botstate.textContent='● 미션 중'; clearAction();
+        var grid=document.createElement('div'); grid.className='opts2'; action.appendChild(grid);
+        var picks=[['🧍',0],['🙆',1],['🧍‍♂️',0],['🚶',0]]; var hp=hint('맞는 포즈를 탭');
+        picks.forEach(function(p){ var b=document.createElement('button'); b.className='ph-pick'; b.textContent=p[0]; b.dataset.ok=p[1]; grid.appendChild(b); });
+        grid.addEventListener('click', function(e){ var b=e.target.closest('button'); if(!b||b.disabled)return;
+          grid.querySelectorAll('button').forEach(function(x,i){ x.disabled=true; if(picks[i][1]!==1)x.classList.add('no'); });
+          b.classList.remove('no'); b.classList.add('ok'); me('찰칵! 📸'); setPts(points+100);
+          botSeq(['대박… 진짜 드라마 같다 ✨'], function(){ s1done(); });
+        });
+        btn('<i class="ti ti-arrow-right-bar"></i> 이 미션 건너뛰기', 'skip', function(){ me('(건너뛸게요)'); setPts(points+20); s1done(); });
+      });
+    }, 800);
+  }
+  function s1done(){
+    setProgress(0,'done'); clearAction();
+    reward('📸','STOP 1 완료!','북촌 명장면 사진 + 공유 배지','📷 사진 저장됨', function(){ leave(1); });
+  }
+
+  // ===== STOP 2 — FOOD =====
+  function stop2(){
+    showChat(); botstate.textContent='도착 감지 중…'; setProgress(1,'mid');
+    sys('<i class="ti ti-map-pin"></i> 골목 노포 도착', 'pin');
+    setTimeout(function(){
+      botstate.textContent='● 안내 중';
+      hero('🥟','tag-food','로컬 맛집 · STREET FOOD','50년 노포, 현지인 단골집','한글 메뉴? 내가 읽어줄게');
+      botSeq(['배고프지? 😋','버튼만 눌러 👇'], function(){
+        goalPill('버튼 한 번으로 주문'); rewardPreview('🍜','var(--gold-d)','보상 · 추천 메뉴 + 막걸리 10% 할인','진짜 음식 + 할인쿠폰');
+        botstate.textContent='● 미션 중'; clearAction();
+        var box=document.createElement('div'); box.className='callout'; box.innerHTML='<p class="ko">"제일 잘하는 걸로 주세요!"</p><p class="en">"Your best dish, please!" 🔊</p>'; action.appendChild(box);
+        btn('<i class="ti ti-microphone"></i> 직원에게 주문하기', 'primary', function(){ speak('제일 잘하는 걸로 주세요!'); me('🔊 (주문했다)'); setPts(points+100);
+          botSeq(['사장님 활짝 웃으신다 😄'], function(){ s2done(); }); });
+        btn('<i class="ti ti-arrow-right-bar"></i> 부끄러우면 건너뛰기', 'skip', function(){ me('(건너뛸게요)'); setPts(points+20); s2done(); });
+      });
+    }, 800);
+  }
+  function s2done(){ setProgress(1,'done'); clearAction(); reward('🍜','STOP 2 완료!','노포 도장 + 막걸리 10% 할인코드','🎟️ 쿠폰 담김', function(){ leave(2); }); }
+
+  // ===== STOP 3 — LOCAL =====
+  function stop3(){
+    showChat(); botstate.textContent='도착 감지 중…'; setProgress(2,'mid');
+    sys('<i class="ti ti-map-pin"></i> 숨은 한옥 골목 도착', 'pin');
+    setTimeout(function(){
+      botstate.textContent='● 안내 중';
+      hero('🔑','tag-local','로컬 시크릿 · HIDDEN','간판도 없는 한옥 카페','관광객 99%가 모르고 지나쳐');
+      botSeq(['여긴 현지인만 알아 🤫','문 옆 숫자 4개, 찾았어?'], function(){
+        goalPill('숨은 번호로 비밀 카페 열기'); rewardPreview('☕','var(--mint-d)','보상 · 비밀 카페 + 시그니처 음료','너만 아는 한국이 생겨요');
+        botstate.textContent='● 미션 중'; clearAction();
+        var w=document.createElement('div'); w.className='digits'; w.innerHTML='<input class="digit cc" inputmode="numeric" maxlength="1"><input class="digit cc" inputmode="numeric" maxlength="1"><input class="digit cc" inputmode="numeric" maxlength="1"><input class="digit cc" inputmode="numeric" maxlength="1">'; action.appendChild(w);
+        var h=hint('힌트: 문패 옆 숫자 (데모 2580)'); var ds=w.querySelectorAll('.cc');
+        ds.forEach(function(inp,i){ inp.addEventListener('input',function(){ inp.value=inp.value.replace(/[^0-9]/g,''); if(inp.value&&i<ds.length-1)ds[i+1].focus(); }); });
+        btn('<i class="ti ti-key"></i> 비밀 카페 열기', 'mint', function(){ var g=Array.prototype.map.call(ds,function(d){return d.value;}).join('');
+          if(g==='2580'){ setPts(points+120); me('2-5-8-0 🔑'); botSeq(['딸깍… 열렸다 ☕'], function(){ finale(); }); }
+          else { h.textContent='안 열려! 문패 옆을 다시 봐 👀'; h.style.color='var(--danger)'; } });
+        btn('<i class="ti ti-bulb"></i> 못 찾겠어요 (정답 보기)', 'skip', function(){ ds.forEach(function(inp,i){ inp.value='2580'[i]; }); h.textContent='정답을 넣었어요!'; h.style.color='var(--mint-g)'; });
+      });
+    }, 800);
+  }
+
+  // ===== LEAVE -> MAP + MINIBAR =====
+  var routes={
+    1:{name:'STOP 2 · 골목 노포', dist:'180 m', min:'3분', dir:'↓ 남쪽', youFrom:[120,560], youTo:[300,217], routeD:'M120,560 L199,560 L199,217 L300,217', nav:'노포까지 180m ↓', nextFn:stop2, label:'노포'},
+    2:{name:'STOP 3 · 숨은 한옥', dist:'120 m', min:'2분', dir:'→ 동쪽', youFrom:[300,217], youTo:[300,420], routeD:'M300,217 L300,420', nav:'한옥까지 120m →', nextFn:stop3, label:'한옥'}
+  };
+  function leave(idx){
+    var r=routes[idx];
+    botstate.textContent='● 이동 안내';
+    // bot says a one-liner, THEN collapses to map
+    showChat(); clearAction();
+    botSeq(['좋아! 다음 장소로 가자 🚶','<b style="color:var(--pink-g)">'+r.name.split('·')[1].trim()+'</b> 쪽으로 — 지도 켤게.'], function(){
+      // configure map
+      destName.textContent=r.name; destDist.textContent=r.dist; destMin.textContent=r.min; destDir.textContent=r.dir;
+      routeP.setAttribute('d', r.routeD);
+      youDot.setAttribute('cx', r.youFrom[0]); youDot.setAttribute('cy', r.youFrom[1]);
+      document.getElementById('dest').setAttribute('cx', r.youTo[0]); document.getElementById('dest').setAttribute('cy', r.youTo[1]);
+      mbNav.textContent=r.nav; mbSub.textContent='계속 안내 중… 탭하면 펼쳐져요';
+      arrivedbtn.style.display='flex';
+      showMap();
+      botstate.textContent='● 이동 중 (대기)';
+      // animate "you" dot drifting toward dest (simulates walking)
+      animateWalk(r.youFrom, r.youTo);
+      // arrival
+      arrivedbtn.onclick=function(){ arrivedbtn.style.display='none'; av.classList.add('live');
+        // auto pop chat on arrival
+        r.nextFn();
+      };
+    });
+  }
+  function animateWalk(from, to){
+    var t=0; var steps=60;
+    var iv=setInterval(function(){ t++; if(t>steps){ clearInterval(iv); return; }
+      var k=t/steps*0.7; // stop ~70% (user taps 도착)
+      youDot.setAttribute('cx', from[0]+(to[0]-from[0])*k);
+      youDot.setAttribute('cy', from[1]+(to[1]-from[1])*k);
+    }, 90);
+  }
+
+  function finale(){
+    showChat(); setProgress(2,'done'); clearAction(); botstate.textContent='● 코스 완주!';
+    sys('<i class="ti ti-confetti"></i> 북촌 미니 코스 완주!', 'go');
+    var d=document.createElement('div'); d.className='reward'; d.style.border='1px solid var(--gold)';
+    d.innerHTML='<div class="top" style="background:linear-gradient(135deg,#3A2D10,#1a1405); color:#FFC861;">🏆</div><div class="bd"><h4 style="color:var(--gold)">북촌 정복!</h4><p>📸 인생샷 · 🎟️ 할인쿠폰 · ☕ 비밀 카페</p><span class="got" style="color:var(--gold); background:var(--gold-d);">총 '+points+' P · «북촌 마스터»</span></div>';
+    thread.appendChild(d); down();
+    clearAction();
+    var s=btn('<i class="ti ti-brand-instagram"></i> 인생샷 공유 · 친구 초대', 'gold', function(){ me('📲 공유 완료!'); s.disabled=true; botSeq(['고마워! 친구도 오면 둘 다 보너스 🎁']); });
+    btn('<i class="ti ti-rotate"></i> 처음부터 다시', 'ghost', function(){ location.reload(); });
+  }
+
+  setPts(0);
+})();
+</script>
+</body>
+</html>
